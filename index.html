@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Olive Young Smart Order - Tra cứu & Báo giá Tự động</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        oy: {
+                            green: '#82DC28',
+                            dark: '#1D231C',
+                            light: '#F4F9EE',
+                            accent: '#68B818',
+                            coral: '#FF5A5F'
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        /* Tùy chỉnh thanh cuộn */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col selection:bg-oy-green/30 selection:text-oy-dark">
+
+    <!-- Vùng thông báo Toast -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+            <!-- Logo & Brand -->
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-oy-dark flex items-center justify-center text-oy-green font-bold text-lg shadow-xs shrink-0">
+                    OY
+                </div>
+                <div class="truncate">
+                    <div class="flex items-center gap-2">
+                        <span class="font-bold text-slate-900 text-sm sm:text-base tracking-tight truncate">Olive Young Order Pro</span>
+                        <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-oy-light text-oy-dark border border-oy-green/40">
+                            Smart Quote
+                        </span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 hidden sm:block truncate">Tra cứu phân loại, link & giá Olive Young tự động</p>
+                </div>
+            </div>
+
+            <!-- Cài đặt tỷ giá nhanh & API Key -->
+            <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                <div class="flex items-center bg-slate-100 rounded-lg px-2.5 sm:px-3 py-1.5 border border-slate-200">
+                    <span class="text-xs font-medium text-slate-500 mr-1.5 sm:mr-2 hidden md:inline">Tỷ giá (1 KRW =):</span>
+                    <span class="text-xs font-medium text-slate-500 mr-1 md:hidden">KRW:</span>
+                    <input type="number" id="exchangeRateInput" value="18.5" step="0.1" min="0"
+                        class="w-14 sm:w-16 bg-white text-right text-sm font-semibold text-slate-800 rounded px-1.5 py-0.5 border border-slate-300 focus:outline-none focus:border-oy-accent"
+                        onchange="recalculateAll()" oninput="recalculateAll()">
+                    <span class="text-xs font-medium text-slate-600 ml-1">₫</span>
+                </div>
+
+                <button type="button" onclick="openSettingsModal()" id="apiStatusBtn"
+                    class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer shadow-2xs"
+                    title="Cấu hình Gemini API Key / Proxy Server">
+                    <span id="apiStatusDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+                    <span id="apiStatusText">Cấu hình API</span>
+                </button>
+
+                <button type="button" onclick="openDeployGuideModal()"
+                    class="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-oy-green text-xs font-semibold transition-all cursor-pointer"
+                    title="Hướng dẫn đưa lên Webserver hoặc Google Sites">
+                    <i data-lucide="globe" class="w-3.5 h-3.5"></i>
+                    <span>Web & Sites</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Banner thông báo khi chưa cấu hình API Key / Proxy -->
+    <div id="apiSetupBanner" class="hidden bg-amber-50 border-b border-amber-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+            <div class="flex items-center gap-2">
+                <i data-lucide="key-round" class="w-4 h-4 text-amber-600 shrink-0"></i>
+                <span>
+                    Hãy nhập <strong>Gemini API Key</strong> (lưu cục bộ trên trình duyệt) hoặc cấu hình <strong>Proxy Endpoint</strong> để bật tính năng tra cứu trực tiếp Olive Young.
+                </span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="openSettingsModal()" class="px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-700 text-white font-semibold transition-colors cursor-pointer">
+                    Nhập API Key ngay
+                </button>
+                <button type="button" onclick="openDeployGuideModal()" class="px-2.5 py-1 rounded-md bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 font-medium transition-colors cursor-pointer">
+                    Hướng dẫn Deploy
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Cột trái: Nhập liệu (4 cột trên desktop) -->
+        <div class="lg:col-span-4 flex flex-col gap-4">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col h-full">
+                <div class="flex items-center justify-between mb-3">
+                    <label for="orderInput" class="font-semibold text-slate-800 flex items-center gap-2">
+                        <i data-lucide="list-plus" class="w-5 h-5 text-oy-accent"></i>
+                        Danh sách cần tìm
+                    </label>
+                    <button type="button" onclick="fillSampleData()" class="text-xs font-medium text-oy-accent hover:underline flex items-center gap-1 cursor-pointer">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Dữ liệu mẫu
+                    </button>
+                </div>
+
+                <p class="text-xs text-slate-500 mb-3 leading-relaxed">
+                    Nhập tên sản phẩm kèm <strong>phân loại (màu sắc, dung tích, set 1+1, refill)</strong> và <strong>số lượng</strong>. Mỗi sản phẩm một dòng hoặc ghi tự do.
+                </p>
+
+                <textarea id="orderInput" rows="10"
+                    class="w-full flex-1 rounded-xl border border-slate-300 p-3.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-oy-green focus:border-transparent resize-none leading-relaxed"
+                    placeholder="Ví dụ:&#10;1. Kem chống nắng Round Lab Birch Juice 50ml 1+1 - SL: 3&#10;2. Son Romand Juicy Lasting Tint màu 25 Bare Grape x 2&#10;3. Serum Torriden Dive In 50ml refill set - 5 cái&#10;4. Mặt nạ Mediheal Tea Tree gói 10 miếng - 2"></textarea>
+
+                <!-- Tùy chọn trang web tìm kiếm -->
+                <div class="mt-4 pt-4 border-t border-slate-100">
+                    <span class="text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2 block">Ưu tiên nguồn dữ liệu</span>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="storeRegion" value="kr" checked class="peer sr-only">
+                            <div class="rounded-xl border border-slate-200 p-2.5 text-center text-xs font-medium text-slate-600 peer-checked:border-oy-accent peer-checked:bg-oy-light peer-checked:text-oy-dark transition-all">
+                                Olive Young Hàn (KRW)
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="storeRegion" value="global" class="peer sr-only">
+                            <div class="rounded-xl border border-slate-200 p-2.5 text-center text-xs font-medium text-slate-600 peer-checked:border-oy-accent peer-checked:bg-oy-light peer-checked:text-oy-dark transition-all">
+                                Olive Young Global
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Nút hành động -->
+                <div class="mt-4 flex gap-2">
+                    <button type="button" id="searchBtn" onclick="processOrderText()"
+                        class="flex-1 bg-oy-dark hover:bg-slate-800 text-oy-green font-semibold py-3 px-4 rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                        <i data-lucide="search" class="w-5 h-5"></i>
+                        <span>Tìm kiếm & Lên bảng</span>
+                    </button>
+                    <button type="button" onclick="clearInput()" title="Xóa ô nhập"
+                        class="p-3 rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-slate-700 transition-colors cursor-pointer">
+                        <i data-lucide="trash-2" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cột phải: Bảng kết quả (8 cột trên desktop) -->
+        <div class="lg:col-span-8 flex flex-col gap-4">
+
+            <!-- Thẻ thống kê tổng quan -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="text-xs text-slate-500 font-medium">Số mặt hàng</div>
+                    <div id="statItems" class="text-xl font-bold text-slate-800 mt-1">0</div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="text-xs text-slate-500 font-medium">Tổng số lượng</div>
+                    <div id="statQty" class="text-xl font-bold text-slate-800 mt-1">0</div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="text-xs text-slate-500 font-medium">Tổng tiền (KRW)</div>
+                    <div id="statTotalKrw" class="text-xl font-bold text-oy-accent mt-1">0 ₩</div>
+                </div>
+                <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="text-xs text-slate-500 font-medium">Quy đổi tạm tính</div>
+                    <div id="statTotalVnd" class="text-xl font-bold text-slate-900 mt-1">0 ₫</div>
+                </div>
+            </div>
+
+            <!-- Bảng dữ liệu chi tiết -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 flex-1 flex flex-col overflow-hidden">
+                <!-- Thanh công cụ bảng -->
+                <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50">
+                    <div class="flex items-center gap-2">
+                        <h2 class="font-semibold text-slate-800">Danh sách sản phẩm khớp</h2>
+                        <span id="loadingBadge" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
+                            <svg class="animate-spin h-3.5 w-3.5 text-amber-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                            </svg>
+                            Đang tìm trên Olive Young...
+                        </span>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="addEmptyRow()" class="text-xs font-medium px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 transition-colors cursor-pointer">
+                            <i data-lucide="plus" class="w-4 h-4"></i> Thêm dòng
+                        </button>
+                        <button type="button" onclick="copyTableText()" class="text-xs font-medium px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 flex items-center gap-1.5 transition-colors cursor-pointer">
+                            <i data-lucide="copy" class="w-4 h-4"></i> Sao chép
+                        </button>
+                        <button type="button" onclick="exportToCSV()" class="text-xs font-medium px-3 py-2 rounded-lg bg-oy-accent hover:bg-green-600 text-white shadow-sm flex items-center gap-1.5 transition-colors cursor-pointer">
+                            <i data-lucide="download" class="w-4 h-4"></i> Xuất Excel (CSV)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Vùng chứa bảng cuộn ngang trên mobile -->
+                <div class="overflow-x-auto flex-1">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100/80 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                                <th class="py-3 px-4 w-10 text-center">#</th>
+                                <th class="py-3 px-4 min-w-[220px]">Tên sản phẩm & Link</th>
+                                <th class="py-3 px-4 min-w-[160px]">Option / Phân loại</th>
+                                <th class="py-3 px-4 w-28 text-center">SL</th>
+                                <th class="py-3 px-4 w-32 text-right">Đơn giá (KRW)</th>
+                                <th class="py-3 px-4 w-36 text-right">Thành tiền</th>
+                                <th class="py-3 px-4 w-12 text-center">Xóa</th>
+                            </tr>
+                        </thead>
+                        <tbody id="productTableBody" class="divide-y divide-slate-200 text-sm">
+                            <!-- Trạng thái trống ban đầu -->
+                            <tr id="emptyStateRow">
+                                <td colspan="7" class="py-16 px-4 text-center">
+                                    <div class="max-w-sm mx-auto flex flex-col items-center">
+                                        <div class="w-14 h-14 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-3">
+                                            <i data-lucide="shopping-bag" class="w-7 h-7"></i>
+                                        </div>
+                                        <p class="font-medium text-slate-700">Chưa có sản phẩm nào trong bảng</p>
+                                        <p class="text-xs text-slate-500 mt-1">Hãy nhập danh sách tên sản phẩm kèm phân loại ở khung bên trái và nhấn "Tìm kiếm & Lên bảng".</p>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Ghi chú chân bảng -->
+                <div class="p-3 bg-slate-50 border-t border-slate-200 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5">
+                        <i data-lucide="info" class="w-4 h-4 text-slate-400 shrink-0"></i>
+                        <span>Mẹo: Nhấn trực tiếp vào <strong>Tên, Option, Số lượng hoặc Đơn giá</strong> trong bảng để chỉnh sửa.</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="openDeployGuideModal()" class="md:hidden text-oy-accent font-medium hover:underline cursor-pointer">Hướng dẫn Deploy</button>
+                        <div id="groundingSources" class="flex items-center gap-2 overflow-x-auto max-w-full"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal Cấu hình API Key & Proxy Endpoint -->
+    <div id="settingsModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-lg w-full overflow-hidden">
+            <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="settings" class="w-5 h-5 text-oy-accent"></i>
+                    <h3 class="font-bold text-slate-900">Cấu hình kết nối AI (API Key / Proxy)</h3>
+                </div>
+                <button type="button" onclick="closeSettingsModal()" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4 text-sm">
+                <!-- Chế độ kết nối -->
+                <div>
+                    <span class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2">Chế độ gọi API</span>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="apiMode" value="direct" checked onchange="toggleApiModeFields()" class="peer sr-only">
+                            <div class="rounded-xl border border-slate-200 p-3 text-xs peer-checked:border-oy-accent peer-checked:bg-oy-light transition-all">
+                                <div class="font-bold text-slate-800">Trực tiếp (Client API Key)</div>
+                                <div class="text-slate-500 mt-0.5">Lưu trong localStorage trình duyệt của người dùng.</div>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="apiMode" value="proxy" onchange="toggleApiModeFields()" class="peer sr-only">
+                            <div class="rounded-xl border border-slate-200 p-3 text-xs peer-checked:border-oy-accent peer-checked:bg-oy-light transition-all">
+                                <div class="font-bold text-slate-800">Qua Backend / Proxy</div>
+                                <div class="text-slate-500 mt-0.5">Giấu API Key an toàn trên server riêng của bạn.</div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Nhập API Key trực tiếp -->
+                <div id="directKeyGroup">
+                    <label for="geminiApiKeyInput" class="block text-xs font-semibold text-slate-700 mb-1">
+                        Gemini API Key <span class="text-red-500">*</span>
+                    </label>
+                    <div class="relative flex items-center">
+                        <input type="password" id="geminiApiKeyInput" placeholder="AIzaSy..."
+                            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 pr-10 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-oy-green focus:border-transparent">
+                        <button type="button" onclick="togglePasswordVisibility()" class="absolute right-3 text-slate-400 hover:text-slate-700 cursor-pointer" title="Hiện/Ẩn API Key">
+                            <i data-lucide="eye" id="eyeIcon" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-1.5">
+                        Key được lưu cục bộ trên trình duyệt của bạn (<code class="bg-slate-100 px-1 rounded">localStorage</code>) và gửi trực tiếp tới Gemini API.
+                    </p>
+                </div>
+
+                <!-- Nhập Proxy URL -->
+                <div id="proxyUrlGroup" class="hidden space-y-3">
+                    <div>
+                        <label for="proxyEndpointInput" class="block text-xs font-semibold text-slate-700 mb-1">
+                            Proxy / Backend Endpoint URL <span class="text-red-500">*</span>
+                        </label>
+                        <input type="url" id="proxyEndpointInput" placeholder="https://your-domain.com/api/oliveyoung-search"
+                            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-oy-green focus:border-transparent">
+                        <p class="text-xs text-slate-500 mt-1">
+                            Server của bạn nhận POST JSON và chuyển tiếp tới Gemini API kèm API Key bảo mật ở phía server.
+                        </p>
+                    </div>
+                    <div>
+                        <label for="proxyTokenInput" class="block text-xs font-semibold text-slate-700 mb-1">
+                            Bearer / Access Token (Tùy chọn)
+                        </label>
+                        <input type="password" id="proxyTokenInput" placeholder="Token bảo vệ endpoint của bạn (nếu có)"
+                            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-oy-green focus:border-transparent">
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
+                <button type="button" onclick="clearSavedApiSettings()" class="text-xs font-medium text-red-600 hover:underline cursor-pointer">
+                    Xóa cấu hình lưu
+                </button>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="closeSettingsModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer">
+                        Hủy
+                    </button>
+                    <button type="button" onclick="saveApiSettings()" class="px-4 py-2 rounded-xl bg-oy-dark hover:bg-slate-800 text-oy-green text-xs font-semibold cursor-pointer">
+                        Lưu cấu hình
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Hướng dẫn Triển khai lên Webserver & Google Sites -->
+    <div id="deployGuideModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-2xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+            <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="rocket" class="w-5 h-5 text-oy-accent"></i>
+                    <h3 class="font-bold text-slate-900">Hướng dẫn đưa lên Webserver & Google Sites</h3>
+                </div>
+                <button type="button" onclick="closeDeployGuideModal()" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-4 text-xs sm:text-sm text-slate-700 leading-relaxed">
+                <div class="p-3.5 rounded-xl bg-oy-light border border-oy-green/40 text-slate-800">
+                    <strong>Triển khai nhanh:</strong> File HTML này đã đóng gói đầy đủ giao diện và logic. Để nhúng ổn định vào <strong>Google Sites</strong>, hãy host file trên một địa chỉ HTTPS (GitHub Pages, Netlify, Vercel hoặc VPS) rồi chèn bằng <strong>Insert &rarr; Embed &rarr; By URL</strong>.
+                </div>
+
+                <div>
+                    <h4 class="font-bold text-slate-900 mb-1">1. Host trên Netlify / Vercel / GitHub Pages</h4>
+                    <p class="text-slate-600">
+                        Đặt tên file là <code class="bg-slate-100 px-1.5 py-0.5 rounded">index.html</code> và tải lên dịch vụ hosting tĩnh miễn phí để nhận đường dẫn <code class="bg-slate-100 px-1.5 py-0.5 rounded">https://...</code>.
+                    </p>
+                </div>
+
+                <div>
+                    <h4 class="font-bold text-slate-900 mb-1">2. Nhúng vào Google Sites</h4>
+                    <p class="text-slate-600">
+                        Mở trang Google Sites &rarr; chọn <strong>Insert</strong> &rarr; <strong>Embed</strong> &rarr; tab <strong>By URL</strong> &rarr; dán link HTTPS đã host &rarr; nhấn <strong>Insert</strong>, kéo khung đủ rộng và bấm <strong>Publish</strong>.
+                    </p>
+                </div>
+
+                <div>
+                    <h4 class="font-bold text-slate-900 mb-1">3. Bảo mật Key cho nhiều người dùng qua Proxy</h4>
+                    <p class="text-slate-600">
+                        Nếu chia sẻ cho nhiều người dùng mà không muốn lộ API Key phía client, hãy cấu hình endpoint proxy ở backend chứa <code class="bg-slate-100 px-1 rounded">GEMINI_API_KEY</code> và chọn chế độ <strong>Qua Backend / Proxy</strong> trong phần <strong>Cấu hình API</strong>.
+                    </p>
+                </div>
+            </div>
+
+            <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end">
+                <button type="button" onclick="closeDeployGuideModal()" class="px-4 py-2 rounded-xl bg-oy-dark hover:bg-slate-800 text-oy-green text-xs font-semibold cursor-pointer">
+                    Đã hiểu
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Textarea ẩn để hỗ trợ copy clipboard -->
+    <textarea id="hiddenClipboard" class="sr-only" aria-hidden="true"></textarea>
+
+    <script>
+        // Khởi tạo icons Lucide an toàn
+        function refreshIcons(rootEl) {
+            try {
+                if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                    if (rootEl) {
+                        window.lucide.createIcons({ root: rootEl });
+                    } else {
+                        window.lucide.createIcons();
+                    }
+                }
+            } catch (err) {
+                // Bỏ qua lỗi render icon không trọng yếu
+            }
+        }
+
+        // Biến lưu trữ danh sách sản phẩm hiện tại
+        let orderItems = [];
+
+        // Khóa lưu cấu hình API trong localStorage
+        const STORAGE_KEY_API_CONFIG = 'oy_order_pro_api_config_v1';
+
+        // Lấy cấu hình API hiện tại từ localStorage an toàn
+        function getApiConfig() {
+            try {
+                if (!window.localStorage) {
+                    return { mode: 'direct', apiKey: '', proxyUrl: '', proxyToken: '' };
+                }
+                const raw = window.localStorage.getItem(STORAGE_KEY_API_CONFIG);
+                if (!raw) {
+                    return { mode: 'direct', apiKey: '', proxyUrl: '', proxyToken: '' };
+                }
+                const parsed = JSON.parse(raw);
+                return {
+                    mode: parsed.mode === 'proxy' ? 'proxy' : 'direct',
+                    apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey.trim() : '',
+                    proxyUrl: typeof parsed.proxyUrl === 'string' ? parsed.proxyUrl.trim() : '',
+                    proxyToken: typeof parsed.proxyToken === 'string' ? parsed.proxyToken.trim() : ''
+                };
+            } catch (err) {
+                return { mode: 'direct', apiKey: '', proxyUrl: '', proxyToken: '' };
+            }
+        }
+
+        // Lưu cấu hình API vào localStorage an toàn
+        function saveApiConfigToStorage(cfg) {
+            try {
+                if (window.localStorage) {
+                    window.localStorage.setItem(STORAGE_KEY_API_CONFIG, JSON.stringify(cfg));
+                }
+            } catch (err) {
+                // Trình duyệt hoặc iframe có thể chặn localStorage
+            }
+            refreshApiStatusUI();
+        }
+
+        // Cập nhật trạng thái nút API & banner trên giao diện
+        function refreshApiStatusUI() {
+            const cfg = getApiConfig();
+            const dot = document.getElementById('apiStatusDot');
+            const text = document.getElementById('apiStatusText');
+            const btn = document.getElementById('apiStatusBtn');
+            const banner = document.getElementById('apiSetupBanner');
+
+            const isConfigured = (cfg.mode === 'direct' && Boolean(cfg.apiKey)) ||
+                                 (cfg.mode === 'proxy' && Boolean(cfg.proxyUrl));
+
+            if (isConfigured) {
+                dot.className = 'w-2 h-2 rounded-full bg-oy-green';
+                text.textContent = cfg.mode === 'proxy' ? 'Proxy đã bật' : 'API Key sẵn sàng';
+                btn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-oy-green/50 bg-oy-light text-oy-dark text-xs font-semibold transition-all cursor-pointer';
+                banner.classList.add('hidden');
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+                text.textContent = 'Cấu hình API';
+                btn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-xs font-semibold transition-all cursor-pointer';
+                banner.classList.remove('hidden');
+            }
+        }
+
+        function openSettingsModal() {
+            const cfg = getApiConfig();
+            const radios = document.querySelectorAll('input[name="apiMode"]');
+            radios.forEach(r => {
+                r.checked = (r.value === cfg.mode);
+            });
+            document.getElementById('geminiApiKeyInput').value = cfg.apiKey;
+            document.getElementById('proxyEndpointInput').value = cfg.proxyUrl;
+            document.getElementById('proxyTokenInput').value = cfg.proxyToken;
+            toggleApiModeFields();
+            document.getElementById('settingsModal').classList.remove('hidden');
+            refreshIcons(document.getElementById('settingsModal'));
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('settingsModal').classList.add('hidden');
+        }
+
+        function toggleApiModeFields() {
+            const mode = document.querySelector('input[name="apiMode"]:checked')?.value || 'direct';
+            document.getElementById('directKeyGroup').classList.toggle('hidden', mode !== 'direct');
+            document.getElementById('proxyUrlGroup').classList.toggle('hidden', mode !== 'proxy');
+        }
+
+        function togglePasswordVisibility() {
+            const input = document.getElementById('geminiApiKeyInput');
+            const icon = document.getElementById('eyeIcon');
+            if (!input || !icon) return;
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.setAttribute('data-lucide', 'eye-off');
+            } else {
+                input.type = 'password';
+                icon.setAttribute('data-lucide', 'eye');
+            }
+            refreshIcons(input.parentElement);
+        }
+
+        function saveApiSettings() {
+            const mode = document.querySelector('input[name="apiMode"]:checked')?.value || 'direct';
+            const apiKey = document.getElementById('geminiApiKeyInput').value.trim();
+            const proxyUrl = document.getElementById('proxyEndpointInput').value.trim();
+            const proxyToken = document.getElementById('proxyTokenInput').value.trim();
+
+            if (mode === 'direct' && !apiKey) {
+                showToast('Vui lòng nhập Gemini API Key hoặc chuyển sang chế độ Proxy.', 'error');
+                return;
+            }
+            if (mode === 'proxy' && !proxyUrl) {
+                showToast('Vui lòng nhập Proxy Endpoint URL hợp lệ.', 'error');
+                return;
+            }
+
+            saveApiConfigToStorage({ mode, apiKey, proxyUrl, proxyToken });
+            closeSettingsModal();
+            showToast('Đã lưu cấu hình kết nối API thành công!', 'success');
+        }
+
+        function clearSavedApiSettings() {
+            try {
+                if (window.localStorage) {
+                    window.localStorage.removeItem(STORAGE_KEY_API_CONFIG);
+                }
+            } catch (err) {
+                // Bỏ qua lỗi storage
+            }
+            document.getElementById('geminiApiKeyInput').value = '';
+            document.getElementById('proxyEndpointInput').value = '';
+            document.getElementById('proxyTokenInput').value = '';
+            refreshApiStatusUI();
+            showToast('Đã xóa cấu hình API đã lưu trên trình duyệt.', 'info');
+        }
+
+        function openDeployGuideModal() {
+            const modal = document.getElementById('deployGuideModal');
+            modal.classList.remove('hidden');
+            refreshIcons(modal);
+        }
+
+        function closeDeployGuideModal() {
+            document.getElementById('deployGuideModal').classList.add('hidden');
+        }
+
+        // Dữ liệu mẫu để người dùng thử nghiệm nhanh
+        function fillSampleData() {
+            const sample = [
+                '1. Kem chống nắng Round Lab Birch Juice Moisturizing Sun Cream 50ml 1+1 - SL: 3',
+                '2. Son tint Romand Juicy Lasting Tint màu #25 Bare Grape x 2',
+                '3. Tinh chất Torriden DIVE-IN Low Molecular Hyaluronic Acid Serum 50ml Refill Set - 4 hộp',
+                '4. Mặt nạ giấy Mediheal Tea Tree Essential Mask gói 10 miếng - SL 2',
+                '5. Sữa rửa mặt Manyo Pure & Deep Cleansing Foam 200ml - 1 tuýp'
+            ].join('\n');
+            document.getElementById('orderInput').value = sample;
+            showToast('Đã điền danh sách sản phẩm mẫu!', 'info');
+        }
+
+        function clearInput() {
+            document.getElementById('orderInput').value = '';
+        }
+
+        // Hiển thị thông báo Toast an toàn (sử dụng textContent tránh XSS)
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            if (!container) return;
+
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-slate-900 text-white border-oy-green',
+                error: 'bg-red-600 text-white border-red-800',
+                info: 'bg-slate-800 text-white border-slate-600'
+            };
+
+            const icons = {
+                success: 'check-circle-2',
+                error: 'alert-circle',
+                info: 'info'
+            };
+
+            toast.className = `${colors[type] || colors.info} border-l-4 px-4 py-3 rounded-xl shadow-lg flex items-center gap-3 text-sm pointer-events-auto transform transition-all duration-300 translate-y-2 opacity-0`;
+
+            const iconEl = document.createElement('i');
+            iconEl.setAttribute('data-lucide', icons[type] || 'info');
+            iconEl.className = `w-5 h-5 shrink-0 ${type === 'success' ? 'text-oy-green' : ''}`;
+
+            const msgEl = document.createElement('span');
+            msgEl.className = 'flex-1';
+            msgEl.textContent = message;
+
+            toast.appendChild(iconEl);
+            toast.appendChild(msgEl);
+            container.appendChild(toast);
+            refreshIcons(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => {
+                    if (toast.parentNode) toast.parentNode.removeChild(toast);
+                }, 300);
+            }, 3500);
+        }
+
+        // Hàm gọi API với Exponential Backoff
+        async function fetchWithBackoff(url, options, maxRetries = 4) {
+            let delay = 1000;
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    return await response.json();
+                } catch (err) {
+                    if (i === maxRetries - 1) throw err;
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        // Xử lý văn bản người dùng nhập và gọi Gemini API kèm Google Search grounding
+        async function processOrderText() {
+            const rawText = document.getElementById('orderInput').value.trim();
+            if (!rawText) {
+                showToast('Vui lòng nhập danh sách sản phẩm cần tìm!', 'error');
+                return;
+            }
+
+            const apiCfg = getApiConfig();
+            if (apiCfg.mode === 'direct' && !apiCfg.apiKey) {
+                showToast('Vui lòng cấu hình Gemini API Key trước khi tra cứu!', 'error');
+                openSettingsModal();
+                return;
+            }
+            if (apiCfg.mode === 'proxy' && !apiCfg.proxyUrl) {
+                showToast('Vui lòng cấu hình Proxy Endpoint URL trước khi tra cứu!', 'error');
+                openSettingsModal();
+                return;
+            }
+
+            const region = document.querySelector('input[name="storeRegion"]:checked')?.value || 'kr';
+            const searchBtn = document.getElementById('searchBtn');
+            const loadingBadge = document.getElementById('loadingBadge');
+
+            searchBtn.disabled = true;
+            loadingBadge.classList.remove('hidden');
+
+            const siteDomain = region === 'kr' ? 'oliveyoung.co.kr' : 'global.oliveyoung.com';
+
+            const systemPrompt = [
+                `Bạn là chuyên gia tìm nguồn hàng và báo giá mỹ phẩm Hàn Quốc trên hệ thống Olive Young (${siteDomain}).`,
+                'Nhiệm vụ của bạn:',
+                '1. Phân tích danh sách văn bản người dùng nhập vào để tách từng sản phẩm, phân loại/option yêu cầu (màu sắc, dung tích, set 1+1, refill...) và số lượng.',
+                `2. Sử dụng Google Search để tìm thông tin chính xác của từng sản phẩm trên Olive Young (${siteDomain}).`,
+                '3. Trả về kết quả dưới dạng MỘT MẢNG JSON HỢP LỆ (chỉ trả về mảng JSON sạch).',
+                'Cấu trúc mỗi phần tử trong mảng JSON:',
+                '{',
+                '  "originalQuery": "Tên gốc người dùng nhập",',
+                '  "productName": "Tên sản phẩm đầy đủ chuẩn trên Olive Young",',
+                '  "matchedOption": "Option/Phân loại chính xác khớp với yêu cầu (ví dụ: 50ml 1+1 Set, #25 Bare Grape, 10 Sheets...)",',
+                '  "quantity": 1,',
+                '  "unitPriceKrw": 25000,',
+                '  "productUrl": "Link trực tiếp tới sản phẩm trên oliveyoung.co.kr hoặc global.oliveyoung.com nếu tìm thấy chính xác, nếu không chắc chắn hãy để chuỗi rỗng \\"\\"",',
+                '  "searchKeyword": "Từ khóa tiếng Anh/Hàn ngắn gọn chuẩn nhất để tìm trên Olive Young"',
+                '}',
+                'Lưu ý quan trọng:',
+                '- unitPriceKrw là số nguyên đơn vị KRW (Won Hàn Quốc). Ưu tiên giá khuyến mãi hiện tại nếu có. Nếu trang Global hiện USD thì quy đổi tương đương sang KRW (1 USD ≈ 1380 KRW).',
+                '- matchedOption phải khớp đúng yêu cầu phân loại/option của người dùng.',
+                '- quantity là số nguyên (mặc định là 1 nếu không ghi rõ).'
+            ].join('\n');
+
+            const userQuery = `Hãy tìm thông tin sản phẩm trên Olive Young (${siteDomain}) và trích xuất dữ liệu cho danh sách đặt hàng sau:\n\n${rawText}`;
+
+            const geminiPayload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                tools: [{ google_search: {} }],
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                }
+            };
+
+            let apiUrl = '';
+            let requestOptions = {};
+
+            if (apiCfg.mode === 'proxy') {
+                apiUrl = apiCfg.proxyUrl;
+                const headers = { 'Content-Type': 'application/json' };
+                if (apiCfg.proxyToken) {
+                    headers['Authorization'] = `Bearer ${apiCfg.proxyToken}`;
+                }
+                requestOptions = {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify({
+                        rawText,
+                        region,
+                        siteDomain,
+                        systemPrompt,
+                        userQuery,
+                        geminiPayload
+                    })
+                };
+            } else {
+                apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${encodeURIComponent(apiCfg.apiKey)}`;
+                requestOptions = {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(geminiPayload)
+                };
+            }
+
+            try {
+                const result = await fetchWithBackoff(apiUrl, requestOptions);
+                const rootData = result && result.data ? result.data : result;
+                const candidate = rootData && rootData.candidates ? rootData.candidates[0] : null;
+                const responseText = candidate?.content?.parts?.[0]?.text || rootData?.text || '';
+
+                const groundingChunks = candidate?.groundingMetadata?.groundingChunks || rootData?.groundingChunks || [];
+                const sources = groundingChunks
+                    .filter(c => c.web && c.web.uri && c.web.title)
+                    .map(c => ({ uri: c.web.uri, title: c.web.title }));
+
+                const jsonMatch = responseText.match(/\[[\s\S]*\]/);
+                if (!jsonMatch) {
+                    throw new Error('Không thể phân tích dữ liệu JSON trả về từ AI.');
+                }
+
+                const parsedItems = JSON.parse(jsonMatch[0]);
+                if (!Array.isArray(parsedItems)) {
+                    throw new Error('Dữ liệu trả về không phải là danh sách.');
+                }
+
+                orderItems = parsedItems.map((item, idx) => {
+                    const kw = encodeURIComponent(item.searchKeyword || item.productName || item.originalQuery || '');
+                    const fallbackUrl = region === 'kr'
+                        ? `https://www.oliveyoung.co.kr/store/search/getSearchMain.do?query=${kw}`
+                        : `https://global.oliveyoung.com/display/search?query=${kw}`;
+
+                    let finalUrl = fallbackUrl;
+                    let isDirectLink = false;
+                    if (typeof item.productUrl === 'string' && item.productUrl.includes('oliveyoung.') && /^https?:\/\//i.test(item.productUrl)) {
+                        finalUrl = item.productUrl;
+                        isDirectLink = true;
+                    }
+
+                    return {
+                        id: Date.now() + idx,
+                        productName: String(item.productName || item.originalQuery || 'Sản phẩm chưa rõ tên'),
+                        matchedOption: String(item.matchedOption || 'Tiêu chuẩn'),
+                        quantity: Math.max(1, parseInt(item.quantity, 10) || 1),
+                        unitPriceKrw: Math.max(0, parseInt(item.unitPriceKrw, 10) || 0),
+                        productUrl: finalUrl,
+                        isDirectLink,
+                        searchKeyword: String(item.searchKeyword || item.productName || '')
+                    };
+                });
+
+                renderTable();
+                renderGroundingSources(sources);
+                showToast(`Đã tìm thấy ${orderItems.length} sản phẩm khớp phân loại!`, 'success');
+            } catch (error) {
+                console.error(error);
+                showToast('Có lỗi khi tra cứu dữ liệu. Vui lòng kiểm tra cấu hình API và thử lại!', 'error');
+            } finally {
+                searchBtn.disabled = false;
+                loadingBadge.classList.add('hidden');
+            }
+        }
+
+        // Hiển thị nguồn dữ liệu Google Search đã tham khảo bằng DOM API an toàn
+        function renderGroundingSources(sources) {
+            const container = document.getElementById('groundingSources');
+            if (!container) return;
+            container.textContent = '';
+
+            if (!Array.isArray(sources) || sources.length === 0) {
+                return;
+            }
+
+            const uniqueSources = Array.from(new Map(sources.map(s => [s.uri, s])).values()).slice(0, 3);
+            const labelEl = document.createElement('span');
+            labelEl.className = 'text-slate-400 shrink-0';
+            labelEl.textContent = 'Nguồn:';
+            container.appendChild(labelEl);
+
+            uniqueSources.forEach(s => {
+                const linkEl = document.createElement('a');
+                linkEl.href = s.uri;
+                linkEl.target = '_blank';
+                linkEl.rel = 'noopener noreferrer';
+                linkEl.title = s.title;
+                linkEl.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-600 hover:text-oy-accent hover:border-oy-accent truncate max-w-[160px]';
+
+                const iconEl = document.createElement('i');
+                iconEl.setAttribute('data-lucide', 'external-link');
+                iconEl.className = 'w-3 h-3 shrink-0';
+
+                const spanEl = document.createElement('span');
+                spanEl.className = 'truncate';
+                spanEl.textContent = s.title;
+
+                linkEl.appendChild(iconEl);
+                linkEl.appendChild(spanEl);
+                container.appendChild(linkEl);
+            });
+
+            refreshIcons(container);
+        }
+
+        // Định dạng số kiểu Việt Nam
+        function formatNumber(num) {
+            return new Intl.NumberFormat('vi-VN').format(Math.round(Number(num) || 0));
+        }
+
+        // Render bảng sản phẩm bằng DOM an toàn, không bị vỡ khi có dấu nháy đơn/kép
+        function renderTable() {
+            const tbody = document.getElementById('productTableBody');
+            if (!tbody) return;
+            tbody.textContent = '';
+
+            if (orderItems.length === 0) {
+                const emptyTr = document.createElement('tr');
+                emptyTr.id = 'emptyStateRow';
+
+                const td = document.createElement('td');
+                td.colSpan = 7;
+                td.className = 'py-16 px-4 text-center';
+
+                const wrapper = document.createElement('div');
+                wrapper.className = 'max-w-sm mx-auto flex flex-col items-center';
+
+                const iconBox = document.createElement('div');
+                iconBox.className = 'w-14 h-14 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-3';
+                const bagIcon = document.createElement('i');
+                bagIcon.setAttribute('data-lucide', 'shopping-bag');
+                bagIcon.className = 'w-7 h-7';
+                iconBox.appendChild(bagIcon);
+
+                const titleP = document.createElement('p');
+                titleP.className = 'font-medium text-slate-700';
+                titleP.textContent = 'Chưa có sản phẩm nào trong bảng';
+
+                const descP = document.createElement('p');
+                descP.className = 'text-xs text-slate-500 mt-1';
+                descP.textContent = 'Hãy nhập danh sách tên sản phẩm kèm phân loại ở khung bên trái và nhấn "Tìm kiếm & Lên bảng".';
+
+                wrapper.appendChild(iconBox);
+                wrapper.appendChild(titleP);
+                wrapper.appendChild(descP);
+                td.appendChild(wrapper);
+                emptyTr.appendChild(td);
+                tbody.appendChild(emptyTr);
+
+                refreshIcons(tbody);
+                updateSummaryStats();
+                return;
+            }
+
+            orderItems.forEach((item, index) => {
+                const subtotalKrw = item.quantity * item.unitPriceKrw;
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50/80 transition-colors group';
+
+                // Cột 1: STT
+                const tdIndex = document.createElement('td');
+                tdIndex.className = 'py-3 px-4 text-center font-medium text-slate-500';
+                tdIndex.textContent = String(index + 1);
+                tr.appendChild(tdIndex);
+
+                // Cột 2: Tên sản phẩm & Link
+                const tdName = document.createElement('td');
+                tdName.className = 'py-3 px-4';
+
+                const nameInput = document.createElement('input');
+                nameInput.type = 'text';
+                nameInput.value = item.productName;
+                nameInput.title = 'Nhấn để sửa tên sản phẩm';
+                nameInput.className = 'w-full font-medium text-slate-800 bg-transparent border border-transparent hover:border-slate-300 focus:border-oy-accent focus:bg-white rounded px-1.5 py-1 focus:outline-none transition-all';
+                nameInput.addEventListener('change', (e) => updateItem(item.id, 'productName', e.target.value));
+
+                const linkWrap = document.createElement('div');
+                linkWrap.className = 'mt-1 px-1.5 flex items-center gap-2';
+
+                const linkA = document.createElement('a');
+                linkA.href = item.productUrl;
+                linkA.target = '_blank';
+                linkA.rel = 'noopener noreferrer';
+                linkA.className = `inline-flex items-center gap-1 text-xs font-medium ${item.isDirectLink ? 'text-oy-accent hover:underline' : 'text-blue-600 hover:underline'}`;
+
+                const linkIcon = document.createElement('i');
+                linkIcon.setAttribute('data-lucide', 'external-link');
+                linkIcon.className = 'w-3 h-3';
+
+                const linkText = document.createElement('span');
+                linkText.textContent = item.isDirectLink ? 'Link sản phẩm Olive Young' : 'Tìm trên Olive Young';
+
+                linkA.appendChild(linkIcon);
+                linkA.appendChild(linkText);
+                linkWrap.appendChild(linkA);
+                tdName.appendChild(nameInput);
+                tdName.appendChild(linkWrap);
+                tr.appendChild(tdName);
+
+                // Cột 3: Option / Phân loại
+                const tdOption = document.createElement('td');
+                tdOption.className = 'py-3 px-4';
+
+                const optionBox = document.createElement('div');
+                optionBox.className = 'flex items-center';
+
+                const dotSpan = document.createElement('span');
+                dotSpan.className = 'inline-block w-2 h-2 rounded-full bg-oy-green mr-2 shrink-0';
+
+                const optionInput = document.createElement('input');
+                optionInput.type = 'text';
+                optionInput.value = item.matchedOption;
+                optionInput.title = 'Nhấn để sửa Option/Phân loại';
+                optionInput.className = 'w-full text-xs font-medium text-slate-700 bg-oy-light/60 border border-oy-green/30 hover:border-oy-accent focus:border-oy-accent focus:bg-white rounded-lg px-2.5 py-1.5 focus:outline-none transition-all';
+                optionInput.addEventListener('change', (e) => updateItem(item.id, 'matchedOption', e.target.value));
+
+                optionBox.appendChild(dotSpan);
+                optionBox.appendChild(optionInput);
+                tdOption.appendChild(optionBox);
+                tr.appendChild(tdOption);
+
+                // Cột 4: Số lượng
+                const tdQty = document.createElement('td');
+                tdQty.className = 'py-3 px-4 text-center';
+
+                const qtyGroup = document.createElement('div');
+                qtyGroup.className = 'inline-flex items-center border border-slate-300 rounded-lg bg-white overflow-hidden';
+
+                const minusBtn = document.createElement('button');
+                minusBtn.type = 'button';
+                minusBtn.className = 'px-2 py-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors cursor-pointer';
+                minusBtn.textContent = '-';
+                minusBtn.addEventListener('click', () => changeQty(item.id, -1));
+
+                const qtyInput = document.createElement('input');
+                qtyInput.type = 'number';
+                qtyInput.min = '1';
+                qtyInput.value = String(item.quantity);
+                qtyInput.className = 'w-11 text-center text-sm font-semibold text-slate-800 focus:outline-none';
+                qtyInput.addEventListener('change', (e) => updateItem(item.id, 'quantity', parseInt(e.target.value, 10) || 1));
+
+                const plusBtn = document.createElement('button');
+                plusBtn.type = 'button';
+                plusBtn.className = 'px-2 py-1 text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors cursor-pointer';
+                plusBtn.textContent = '+';
+                plusBtn.addEventListener('click', () => changeQty(item.id, 1));
+
+                qtyGroup.appendChild(minusBtn);
+                qtyGroup.appendChild(qtyInput);
+                qtyGroup.appendChild(plusBtn);
+                tdQty.appendChild(qtyGroup);
+                tr.appendChild(tdQty);
+
+                // Cột 5: Đơn giá KRW
+                const tdPrice = document.createElement('td');
+                tdPrice.className = 'py-3 px-4 text-right';
+
+                const priceWrap = document.createElement('div');
+                priceWrap.className = 'relative inline-flex items-center justify-end w-full';
+
+                const priceInput = document.createElement('input');
+                priceInput.type = 'number';
+                priceInput.min = '0';
+                priceInput.step = '100';
+                priceInput.value = String(item.unitPriceKrw);
+                priceInput.className = 'w-24 text-right font-medium text-slate-800 bg-transparent border border-transparent hover:border-slate-300 focus:border-oy-accent focus:bg-white rounded px-1.5 py-1 pr-5 focus:outline-none transition-all';
+                priceInput.addEventListener('change', (e) => updateItem(item.id, 'unitPriceKrw', parseInt(e.target.value, 10) || 0));
+
+                const wonSpan = document.createElement('span');
+                wonSpan.className = 'text-xs text-slate-400 absolute right-1.5 pointer-events-none';
+                wonSpan.textContent = '₩';
+
+                priceWrap.appendChild(priceInput);
+                priceWrap.appendChild(wonSpan);
+                tdPrice.appendChild(priceWrap);
+                tr.appendChild(tdPrice);
+
+                // Cột 6: Thành tiền
+                const tdSub = document.createElement('td');
+                tdSub.className = 'py-3 px-4 text-right font-bold text-slate-900';
+                tdSub.textContent = `${formatNumber(subtotalKrw)} ₩`;
+                tr.appendChild(tdSub);
+
+                // Cột 7: Xóa dòng
+                const tdDel = document.createElement('td');
+                tdDel.className = 'py-3 px-4 text-center';
+
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.title = 'Xóa dòng này';
+                delBtn.className = 'p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors cursor-pointer';
+                const delIcon = document.createElement('i');
+                delIcon.setAttribute('data-lucide', 'x');
+                delIcon.className = 'w-4 h-4';
+                delBtn.appendChild(delIcon);
+                delBtn.addEventListener('click', () => removeItem(item.id));
+
+                tdDel.appendChild(delBtn);
+                tr.appendChild(tdDel);
+
+                tbody.appendChild(tr);
+            });
+
+            refreshIcons(tbody);
+            updateSummaryStats();
+        }
+
+        // Cập nhật giá trị một trường của sản phẩm
+        function updateItem(id, field, value) {
+            const item = orderItems.find(i => i.id === id);
+            if (!item) return;
+            if (field === 'quantity') {
+                item.quantity = Math.max(1, parseInt(value, 10) || 1);
+            } else if (field === 'unitPriceKrw') {
+                item.unitPriceKrw = Math.max(0, parseInt(value, 10) || 0);
+            } else {
+                item[field] = String(value);
+            }
+            renderTable();
+        }
+
+        // Tăng/giảm nhanh số lượng
+        function changeQty(id, delta) {
+            const item = orderItems.find(i => i.id === id);
+            if (!item) return;
+            item.quantity = Math.max(1, item.quantity + delta);
+            renderTable();
+        }
+
+        // Xóa sản phẩm khỏi bảng
+        function removeItem(id) {
+            orderItems = orderItems.filter(i => i.id !== id);
+            renderTable();
+            showToast('Đã xóa sản phẩm khỏi danh sách', 'info');
+        }
+
+        // Thêm dòng trống thủ công
+        function addEmptyRow() {
+            const region = document.querySelector('input[name="storeRegion"]:checked')?.value || 'kr';
+            const defaultUrl = region === 'kr'
+                ? 'https://www.oliveyoung.co.kr/store/main/main.do'
+                : 'https://global.oliveyoung.com/';
+
+            orderItems.push({
+                id: Date.now(),
+                productName: 'Sản phẩm mới (Nhấn để nhập tên)',
+                matchedOption: 'Option tiêu chuẩn',
+                quantity: 1,
+                unitPriceKrw: 0,
+                productUrl: defaultUrl,
+                isDirectLink: false
+            });
+            renderTable();
+        }
+
+        // Tính toán lại tổng tiền khi đổi tỷ giá
+        function recalculateAll() {
+            updateSummaryStats();
+        }
+
+        // Cập nhật 4 thẻ thống kê tổng quan
+        function updateSummaryStats() {
+            const totalItems = orderItems.length;
+            const totalQty = orderItems.reduce((sum, item) => sum + item.quantity, 0);
+            const totalKrw = orderItems.reduce((sum, item) => sum + (item.quantity * item.unitPriceKrw), 0);
+            const rate = Math.max(0, parseFloat(document.getElementById('exchangeRateInput').value) || 0);
+            const totalVnd = totalKrw * rate;
+
+            document.getElementById('statItems').textContent = String(totalItems);
+            document.getElementById('statQty').textContent = String(totalQty);
+            document.getElementById('statTotalKrw').textContent = `${formatNumber(totalKrw)} ₩`;
+            document.getElementById('statTotalVnd').textContent = `${formatNumber(totalVnd)} ₫`;
+        }
+
+        // Sao chép bảng báo giá dạng văn bản đẹp
+        function copyTableText() {
+            if (orderItems.length === 0) {
+                showToast('Bảng đang trống, không có dữ liệu để sao chép!', 'error');
+                return;
+            }
+
+            const rate = Math.max(0, parseFloat(document.getElementById('exchangeRateInput').value) || 0);
+            let totalKrw = 0;
+
+            let text = '📋 BÁO GIÁ ĐƠN HÀNG OLIVE YOUNG\n----------------------------------------\n';
+            orderItems.forEach((item, index) => {
+                const sub = item.quantity * item.unitPriceKrw;
+                totalKrw += sub;
+                text += `${index + 1}. ${item.productName}\n`;
+                text += `   • Phân loại: ${item.matchedOption}\n`;
+                text += `   • SL: ${item.quantity} x ${formatNumber(item.unitPriceKrw)}₩ = ${formatNumber(sub)}₩\n`;
+                text += `   • Link: ${item.productUrl}\n\n`;
+            });
+
+            text += '----------------------------------------\n';
+            text += `📦 Tổng số lượng: ${orderItems.reduce((s, i) => s + i.quantity, 0)} sản phẩm\n`;
+            text += `💰 Tổng cộng (KRW): ${formatNumber(totalKrw)} ₩\n`;
+            if (rate > 0) {
+                text += `💵 Quy đổi tạm tính (tỷ giá ${rate}): ${formatNumber(totalKrw * rate)} VNĐ\n`;
+            }
+
+            const clipboardEl = document.getElementById('hiddenClipboard');
+            clipboardEl.value = text;
+            clipboardEl.focus();
+            clipboardEl.select();
+            try {
+                const ok = document.execCommand('copy');
+                if (ok) {
+                    showToast('Đã sao chép báo giá vào bộ nhớ tạm!', 'success');
+                } else {
+                    showToast('Không thể sao chép tự động trên trình duyệt này.', 'error');
+                }
+            } catch (err) {
+                showToast('Không thể sao chép tự động, vui lòng thử lại.', 'error');
+            }
+        }
+
+        // Xuất dữ liệu ra file CSV chuẩn UTF-8 BOM
+        function exportToCSV() {
+            if (orderItems.length === 0) {
+                showToast('Bảng đang trống, không có dữ liệu để xuất!', 'error');
+                return;
+            }
+
+            const rate = Math.max(0, parseFloat(document.getElementById('exchangeRateInput').value) || 0);
+            const headers = ['STT', 'Tên sản phẩm', 'Option / Phân loại', 'Số lượng', 'Đơn giá (KRW)', 'Thành tiền (KRW)', 'Thành tiền (VNĐ)', 'Link Olive Young'];
+
+            const rows = orderItems.map((item, idx) => {
+                const subKrw = item.quantity * item.unitPriceKrw;
+                const subVnd = Math.round(subKrw * rate);
+                return [
+                    idx + 1,
+                    `"${item.productName.replace(/"/g, '""')}"`,
+                    `"${item.matchedOption.replace(/"/g, '""')}"`,
+                    item.quantity,
+                    item.unitPriceKrw,
+                    subKrw,
+                    subVnd,
+                    `"${item.productUrl.replace(/"/g, '""')}"`
+                ].join(',');
+            });
+
+            const totalQty = orderItems.reduce((s, i) => s + i.quantity, 0);
+            const totalKrw = orderItems.reduce((s, i) => s + (i.quantity * i.unitPriceKrw), 0);
+            const totalVnd = Math.round(totalKrw * rate);
+            rows.push(['', '"TỔNG CỘNG"', '', totalQty, '', totalKrw, totalVnd, ''].join(','));
+
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+
+            const link = document.createElement('a');
+            const dateStr = new Date().toISOString().slice(0, 10);
+            link.href = url;
+            link.download = `Bao_Gia_OliveYoung_${dateStr}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast('Đã tải xuống file Excel (CSV) thành công!', 'success');
+        }
+
+        // Khởi tạo giao diện khi DOM đã sẵn sàng
+        document.addEventListener('DOMContentLoaded', () => {
+            refreshIcons();
+            refreshApiStatusUI();
+            updateSummaryStats();
+        });
+    </script>
+</body>
+</html>
